@@ -5,6 +5,8 @@ class Weather {
   final int humidity;
   final double windSpeed;
   final String mainCondition;
+  final double feelsLike;
+  final int pressure;
 
   Weather({
     required this.cityName,
@@ -13,6 +15,8 @@ class Weather {
     required this.humidity,
     required this.windSpeed,
     required this.mainCondition,
+    required this.feelsLike,
+    required this.pressure,
   });
 
   factory Weather.fromJson(Map<String, dynamic> json) {
@@ -23,6 +27,8 @@ class Weather {
       humidity: json['main']['humidity'],
       windSpeed: (json['wind']['speed'] as num).toDouble(),
       mainCondition: json['weather'][0]['main'],
+      feelsLike: (json['main']['feels_like'] as num).toDouble(),
+      pressure: json['main']['pressure'],
     );
   }
 }

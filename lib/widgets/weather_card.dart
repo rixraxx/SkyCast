@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/weather.dart';
+import 'weather_info_tile.dart';
 
 class WeatherCard extends StatelessWidget {
   final Weather weather;
@@ -14,18 +15,32 @@ class WeatherCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 8,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.4),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 30,
+          vertical: 35,
+        ),
         child: Column(
           children: [
             Icon(
               icon,
-              size: 100,
+              size: 120,
               color: Colors.orange,
             ),
 
@@ -34,7 +49,7 @@ class WeatherCard extends StatelessWidget {
             Text(
               weather.cityName,
               style: const TextStyle(
-                fontSize: 28,
+                fontSize: 30,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -42,7 +57,7 @@ class WeatherCard extends StatelessWidget {
             Text(
               "${weather.temperature.toStringAsFixed(1)}°C",
               style: const TextStyle(
-                fontSize: 48,
+                fontSize: 60,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -50,7 +65,7 @@ class WeatherCard extends StatelessWidget {
             Text(
               weather.description,
               style: const TextStyle(
-                fontSize: 20,
+                fontSize: 22,
               ),
             ),
 
@@ -59,19 +74,25 @@ class WeatherCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                Column(
-                  children: [
-                    const Icon(Icons.water_drop, color: Colors.blue),
-                    const SizedBox(height: 5),
-                    Text("${weather.humidity}%"),
-                  ],
+                WeatherInfoTile(
+                  icon: Icons.water_drop,
+                  label: "Humidity",
+                  value: "${weather.humidity}%",
+                  iconColor: Colors.blue,
                 ),
-                Column(
-                  children: [
-                    const Icon(Icons.air, color: Colors.grey),
-                    const SizedBox(height: 5),
-                    Text("${weather.windSpeed} m/s"),
-                  ],
+
+                WeatherInfoTile(
+                  icon: Icons.air,
+                  label: "Wind",
+                  value: "${weather.windSpeed} m/s",
+                  iconColor: Colors.grey,
+                ),
+
+                WeatherInfoTile(
+                  icon: Icons.device_thermostat,
+                  label: "Feels Like",
+                  value: "${weather.feelsLike}°C",
+                  iconColor: Colors.redAccent,
                 ),
               ],
             ),

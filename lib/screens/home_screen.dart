@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../models/weather.dart';
 import '../services/weather_service.dart';
+import '../utils/weather_background.dart';
+import '../widgets/custom_app_bar.dart';
+import '../widgets/search_bar_widget.dart';
+import '../widgets/weather_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -12,11 +17,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final WeatherService weatherService = WeatherService();
-
   final TextEditingController cityController = TextEditingController();
 
   Weather? weather;
-
   bool isLoading = false;
 
   Future<void> fetchWeather() async {
@@ -38,22 +41,90 @@ class _HomeScreenState extends State<HomeScreen> {
         cityController.text.trim(),
       );
 
+      if (!mounted) return;
+
       setState(() {
         weather = result;
       });
     } catch (e) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text("Could not fetch weather.\n$e"),
         ),
       );
     } finally {
+      if (!mounted) return;
+
       setState(() {
         isLoading = false;
       });
     }
   }
-  
+
+  Future<void> fetchCurrentLocationWeather() async {
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      bool serviceEnabled =
+          await Geolocator.isLocationServiceEnabled();
+
+      if (!serviceEnabled) {
+        throw Exception("Location services are disabled.");
+      }
+
+      LocationPermission permission =
+          await Geolocator.checkPermission();
+
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied) {
+        throw Exception("Location permission denied.");
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        throw Exception(
+          "Location permission permanently denied.",
+        );
+      }
+
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      final result = await weatherService.getWeatherByCoordinates(
+        position.latitude,
+        position.longitude,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        weather = result;
+        cityController.text = result.cityName;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+        ),
+      );
+    } finally {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
   IconData getWeatherIcon(String condition) {
     switch (condition.toLowerCase()) {
       case 'clear':
@@ -85,92 +156,72 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void dispose() {
+    cityController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Weather App"),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-      ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-          children: [
-            TextField(
-              controller: cityController,
-              decoration: const InputDecoration(
-                hintText: "Enter City Name",
-                prefixIcon: Icon(Icons.location_city),
-                border: OutlineInputBorder(),
+      appBar: const CustomAppBar(),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: WeatherBackground.getGradient(
+            weather?.mainCondition,
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: fetchCurrentLocationWeather,
+                      icon: const Icon(Icons.my_location),
+                      label: const Text("Use My Location"),
+                    ),
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  SearchBarWidget(
+                    controller: cityController,
+                    onSearch: fetchWeather,
+                  ),
+
+                  const SizedBox(height: 40),
+
+                  if (isLoading)
+                    const CircularProgressIndicator(),
+
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 500),
+                    transitionBuilder: (child, animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: child,
+                      );
+                    },
+                    child: weather != null
+                        ? WeatherCard(
+                            key: ValueKey(weather!.cityName),
+                            weather: weather!,
+                            icon: getWeatherIcon(
+                              weather!.mainCondition,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
             ),
-
-            const SizedBox(height: 20),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: fetchWeather,
-                child: const Text("Search"),
-              ),
-            ),
-
-            const SizedBox(height: 40),
-
-            if (isLoading)
-              const CircularProgressIndicator(),
-
-            if (weather != null) ...[
-              const SizedBox(height: 20),
-
-              Icon(
-                getWeatherIcon(weather!.mainCondition),
-                size: 120,
-                color: Colors.orange,
-              ),
-
-              const SizedBox(height: 20),
-
-              Text(
-                weather!.cityName,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              Text(
-                "${weather!.temperature}°C",
-                style: const TextStyle(
-                  fontSize: 48,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              Text(
-                weather!.description,
-                style: const TextStyle(
-                  fontSize: 22,
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              Text(
-                "Humidity: ${weather!.humidity}%",
-                style: const TextStyle(fontSize: 18),
-              ),
-
-              Text(
-                "Wind Speed: ${weather!.windSpeed} m/s",
-                style: const TextStyle(fontSize: 18),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
-    ),
     );
   }
 }
